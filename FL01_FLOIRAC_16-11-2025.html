@@ -1,0 +1,345 @@
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>FL01_FLOIRAC_16-11-2025.csv</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" />
+<style>
+:root { --primary: #2c3e50; --accent: #3498db; --bg-panel: #ffffff; }
+html, body { height: 100%; width: 100%; margin: 0; padding: 0; overflow: hidden; font-family: 'Segoe UI', sans-serif; background: #eee; }
+body { display: flex; flex-direction: column; touch-action: none; }
+.navbar { flex: 0 0 auto; background: var(--primary); color: white; padding: 0.5rem; z-index: 2000; box-shadow: 0 2px 5px rgba(0,0,0,0.2); }
+.navbar-brand { margin: 0; font-size: 1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.main-container { position: relative; flex: 1; height: 100%; width: 100%; overflow: hidden; }
+#map { width: 100%; height: 100%; position: absolute; top: 0; left: 0; z-index: 0; background: #ddd; }
+#list-panel { position: absolute; z-index: 1000; background: var(--bg-panel); display: flex; flex-direction: column; box-shadow: 0 -2px 10px rgba(0,0,0,0.1); transition: height 0.2s ease-out; }
+#drag-handle { height: 30px; width: 100%; background: #fff; border-bottom: 1px solid #eee; display: flex; align-items: center; justify-content: center; cursor: ns-resize; border-radius: 15px 15px 0 0; flex: 0 0 auto; }
+.handle-bar { width: 40px; height: 5px; background: #ccc; border-radius: 3px; }
+#list-content { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding-bottom: 20px; }
+.client-item { 
+    padding: 12px 15px; 
+    border-bottom: 1px solid #eee; 
+    cursor: pointer; 
+    background: white; 
+    position: relative; 
+    transition: background-color 0.2s ease, 
+                transform 0.15s ease, 
+                box-shadow 0.15s ease, 
+                border-left-color 0.2s ease; 
+}
+
+.client-item.active { 
+    background: linear-gradient(90deg, #e3f2fd 0%, #bbdefb 100%); 
+    border-left: 5px solid var(--accent); 
+    box-shadow: 0 0 0 1px rgba(25,118,210,0.3), 0 4px 10px rgba(0,0,0,0.08); 
+    transform: translateX(2px); 
+}
+
+.qty-badge { position: absolute; top: 12px; right: 12px; width: 30px; height: 30px; border-radius: 50%; background: var(--primary); color: white; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 0.9rem; border: 2px solid white; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+.order-num {
+    font-weight: 900;
+    color: #d63031; /* Couleur 'sélection' pour l'emphase */
+    margin-right: 8px;
+    font-size: 1rem;
+}
+.client-name { 
+    font-weight: 700; 
+    color: var(--primary); 
+    margin-right: 40px; 
+    font-size: 0.95rem; 
+}
+.map-marker-content {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    color: white;
+    font-weight: bold;
+    font-size: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 2px solid white;
+    box-shadow: 0 3px 6px rgba(0,0,0,0.3);
+    line-height: 1; /* Centrage vertical du texte */
+}
+.custom-map-marker {
+    /* Classe "hook" pour leaflet, pas de style direct requis */
+}
+.client-info { font-size: 0.85rem; color: #444; margin-top: 2px; }
+.client-ref { font-size: 0.75rem; color: #999; margin-top: 2px; }
+.client-compl { font-size: 0.8rem; color: #0984e3; background: #e1f5fe; padding: 3px 8px; border-radius: 4px; display: inline-block; margin-top: 4px; font-weight: 600; }
+.prod-dot { width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; display: inline-block; }
+.fab-filter { position: absolute; top: 20px; left: 15px; width: 45px; height: 45px; border-radius: 50%; background: var(--primary); color: white; border: none; box-shadow: 0 4px 6px rgba(0,0,0,0.3); z-index: 1100; font-size: 1.1rem; }
+.fab-badge { position: absolute; top: -5px; right: -5px; background: #e74c3c; font-size: 0.7rem; padding: 2px 6px; border-radius: 10px; border: 2px solid white; }
+@media (min-width: 769px) { .main-container { display: flex; } #list-panel { position: relative; width: 380px; height: 100% !important; border-right: 1px solid #ddd; border-radius: 0; } #drag-handle { display: none; } #map { position: relative; flex: 1; } .fab-filter { top: 20px; left: 20px; } }
+@media (max-width: 768px) { #list-panel { width: 100%; bottom: 0; left: 0; height: 40%; border-radius: 15px 15px 0 0; } .navbar { padding: 0.2rem 0.5rem; font-size: 0.9rem; } }
+#filter-modal { display: none; position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.6); z-index: 5000; justify-content: center; align-items: flex-end; }
+.filter-content { background: white; width: 100%; max-width: 500px; border-radius: 15px 15px 0 0; max-height: 80vh; display: flex; flex-direction: column; animation: slideUp 0.3s; }
+.filter-body { overflow-y: auto; flex: 1; padding: 0; }
+.filter-item-row { padding: 12px; border-bottom: 1px solid #f0f0f0; display: flex; align-items: center; }
+@keyframes slideUp { from {transform: translateY(100%);} to {transform: translateY(0);} }
+</style>
+</head>
+<body>
+<nav class="navbar"><span class="navbar-brand"><i class="fas fa-truck me-2"></i>FL01_FLOIRAC_16-11-2025.csv</span></nav>
+<div class="main-container">
+    <div id="map"></div>
+    <button class="fab-filter" onclick="toggleFilters()"><i class="fas fa-filter"></i><span id="active-count-badge" class="fab-badge">All</span></button>
+    <div id="list-panel"><div id="drag-handle"><div class="handle-bar"></div></div><div id="list-content"></div></div>
+</div>
+<div id="filter-modal"><div class="filter-content">
+    <div class="p-3 border-bottom d-flex justify-content-between fw-bold bg-light rounded-top"><span>Filtres</span><button class="btn-close" onclick="toggleFilters()"></button></div>
+    <div class="filter-body" id="filter-list"></div>
+    <div class="p-3 border-top text-center"><button class="btn btn-primary w-100" onclick="toggleFilters()">Valider</button></div>
+</div></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const clients=[{"id": 0, "nom": "M VALADE GILLES", "adresse": "45 RUE DE DIJON", "cp": "33072", "ville": "BORDEAUX", "complement": "CS 41195", "ref": "316590001-33072", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.843008, "lon": -0.552077}, {"id": 1, "nom": "MME LAYMAND PAULETTE", "adresse": "52 RUE MONTMEJEAN", "cp": "33100", "ville": "BORDEAUX", "complement": "", "ref": "26483007-33100", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.841155, "lon": -0.555466}, {"id": 2, "nom": "M VASSEAU JEAN CLAUDE", "adresse": "9 RUE LEONARD LENOIR", "cp": "33100", "ville": "BORDEAUX", "complement": "APPARTEMENT 1", "ref": "320861001-33100", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.841821, "lon": -0.554324}, {"id": 3, "nom": "M LALANNE DOMINIQUE", "adresse": "38 RUE DE LA BENAUGE", "cp": "33100", "ville": "BORDEAUX", "complement": "", "ref": "316218001-33100", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.840125, "lon": -0.556934}, {"id": 4, "nom": "SARL CAFE DU PORT . CAFE DU PORT", "adresse": "1 QUAI DESCHAMPS", "cp": "33100", "ville": "BORDEAUX", "complement": "", "ref": "23299007-33100", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.839604, "lon": -0.559812}, {"id": 5, "nom": "MME MARRACO HELENE", "adresse": "17 PLACE STALINGRAD", "cp": "33100", "ville": "BORDEAUX", "complement": "", "ref": "282134001-33100", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.840288, "lon": -0.558837}, {"id": 6, "nom": "M COIFFARD FRED", "adresse": "5 RUE CALVIMONT", "cp": "33100", "ville": "BORDEAUX", "complement": "", "ref": "15044003-33100", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.840243, "lon": -0.558521}, {"id": 7, "nom": "MME BUGARET CLAUDETTE", "adresse": "16 RUE CALVIMONT", "cp": "33100", "ville": "BORDEAUX", "complement": "", "ref": "2298003-33100", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.83995, "lon": -0.558332}, {"id": 8, "nom": "MME ALFONSO CHANTAL", "adresse": "21 RUE ETOBON CHENEBIER", "cp": "33100", "ville": "BORDEAUX", "complement": "BORDEAUX", "ref": "A573595-33100", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.842045, "lon": -0.551573}, {"id": 9, "nom": "M AUGIER MARCEL", "adresse": "40 RUE DE CHATEAUNEUF", "cp": "33100", "ville": "BORDEAUX", "complement": "RESIDENCE CALIXTE CAMELLE RESIDENCE CALIXTE CAMELLE", "ref": "75710001-33100", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.841593, "lon": -0.551629}, {"id": 10, "nom": "MME TURON ANNE", "adresse": "40 RUE DE CHATEAUNEUF", "cp": "33100", "ville": "BORDEAUX", "complement": "RESIDENCE CALIXTE CAMELLE APPARTEMENT 76", "ref": "24589007-33100", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.841593, "lon": -0.551628}, {"id": 11, "nom": "MME HUTTIN MONIQUE", "adresse": "36 RUE DE CHATEAUNEUF", "cp": "33100", "ville": "BORDEAUX", "complement": "", "ref": "1237003-33100", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.841569, "lon": -0.551835}, {"id": 12, "nom": "M FOURTEAU MICHEL", "adresse": "37 COURS LE ROUZIC", "cp": "33100", "ville": "BORDEAUX", "complement": "", "ref": "1219003-33100", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.843268, "lon": -0.551147}, {"id": 13, "nom": "M. MICHEL Fourteau", "adresse": "37 COURS LE ROUZIC", "cp": "33100", "ville": "BORDEAUX", "complement": "", "ref": "0000194273001-33100", "produits": [{"qty": 1, "code": "MO - 01", "title": "LE MONDE 001"}], "lat": 44.843268, "lon": -0.551147}, {"id": 14, "nom": "M BRICOUT JACQUES", "adresse": "63 RUE JOSEPH FAURE", "cp": "33100", "ville": "BORDEAUX", "complement": "", "ref": "181097001-33100", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.839091, "lon": -0.550169}, {"id": 15, "nom": "M REY JEAN PATRICK", "adresse": "19 RUE FEAUGAS", "cp": "33100", "ville": "BORDEAUX", "complement": "", "ref": "A431795-33100", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.841984, "lon": -0.55041}, {"id": 16, "nom": "MME ROBERT JEANINE", "adresse": "14 RUE FEAUGAS", "cp": "33100", "ville": "BORDEAUX", "complement": "", "ref": "8462003-33100", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.84202, "lon": -0.550289}, {"id": 17, "nom": "MME GIMON SYLVIANE", "adresse": "15 RUE FEAUGAS", "cp": "33100", "ville": "BORDEAUX", "complement": "", "ref": "296583001-33100", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.842136, "lon": -0.550431}, {"id": 18, "nom": "M BIOULAC HERVE", "adresse": "201 RUE DE LA BENAUGE", "cp": "33100", "ville": "BORDEAUX", "complement": "BORDEAUX", "ref": "142422001-33100", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.841104, "lon": -0.547836}, {"id": 19, "nom": "M CHARTIER JACQUES", "adresse": "15 BOULEVARD LUDOVIC TRARIEUX", "cp": "33100", "ville": "BORDEAUX", "complement": "", "ref": "2520003-33100", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.840845, "lon": -0.546487}, {"id": 20, "nom": "M FABRE HENRI", "adresse": "28 BOULEVARD LUDOVIC TRARIEUX", "cp": "33100", "ville": "BORDEAUX", "complement": "", "ref": "26592007-33100", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.840461, "lon": -0.546553}, {"id": 21, "nom": "Madame BORTOT YVETTE", "adresse": "38 RUE MOZART", "cp": "33100", "ville": "BORDEAUX", "complement": "", "ref": "A530404-33100", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.839988, "lon": -0.544972}, {"id": 22, "nom": "M CAILLE JEAN MARIE", "adresse": "34 RUE JULES LEMAITRE", "cp": "33100", "ville": "BORDEAUX", "complement": "", "ref": "1296003-33100", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.840489, "lon": -0.544912}, {"id": 23, "nom": "MME PAVIE ISABELLE", "adresse": "47 RUE DE TREGEY", "cp": "33100", "ville": "BORDEAUX", "complement": "", "ref": "274270001-33100", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.84045, "lon": -0.547552}, {"id": 24, "nom": "MME JALAGE JOSETTE", "adresse": "55 BOULEVARD LUDOVIC TRARIEUX", "cp": "33100", "ville": "BORDEAUX", "complement": "", "ref": "9499003-33100", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.839321, "lon": -0.546221}, {"id": 25, "nom": "M MALLET PIERRE YVES", "adresse": "108 RUE HENRI DUNANT", "cp": "33100", "ville": "BORDEAUX", "complement": "APPT 808", "ref": "4096009-33100", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.837857, "lon": -0.54885}, {"id": 26, "nom": "M VARENNE JEAN-MICHEL", "adresse": "108 RUE HENRI DUNANT", "cp": "33100", "ville": "BORDEAUX", "complement": "BORDEAUX", "ref": "A642427-33100", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.837857, "lon": -0.54885}, {"id": 27, "nom": "M GAYRAL PIERRE", "adresse": "108 RUE HENRI DUNANT", "cp": "33100", "ville": "BORDEAUX", "complement": "APPT 610", "ref": "4763007-33100", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.837857, "lon": -0.54885}, {"id": 28, "nom": "M DALLEMULE JEAN LUC", "adresse": "20 BOULEVARD JOLIOT CURIE", "cp": "33100", "ville": "BORDEAUX", "complement": "HALL C APPT 2335 BORDEAUX", "ref": "A605205-33100", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.83595027639288, "lon": -0.5512664603304037}, {"id": 29, "nom": "M GENESTE JEAN LOUIS", "adresse": "102 Bis CHEMIN RICHELIEU", "cp": "33270", "ville": "FLOIRAC", "complement": "", "ref": "A453315-33270", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.833656, "lon": -0.542613}, {"id": 30, "nom": "M BAUDOIN JEAN CLAUDE", "adresse": "102 AVENUE JEAN JAURES", "cp": "33270", "ville": "FLOIRAC", "complement": "", "ref": "991003-33270", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.837266, "lon": -0.536836}, {"id": 31, "nom": "M FUSTER MICHEL", "adresse": "87 AVENUE JEAN JAURES", "cp": "33270", "ville": "FLOIRAC", "complement": "APT 512 BAT 5 FLOIRAC", "ref": "A636860-33270", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.838138, "lon": -0.53736}, {"id": 32, "nom": "M CAMBOU JACQUES", "adresse": "7 RUE LEON JOUHAUX", "cp": "33270", "ville": "FLOIRAC", "complement": "", "ref": "12857003-33270", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.834487, "lon": -0.530471}, {"id": 33, "nom": "M SANCHEZ BERNARD", "adresse": "10 RUE LEON JOUHAUX", "cp": "33270", "ville": "FLOIRAC", "complement": "", "ref": "135124001-33270", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.834413, "lon": -0.530386}, {"id": 34, "nom": "MME MAZE FRANCINE", "adresse": "6 RUE LEON JOUHAUX", "cp": "33270", "ville": "FLOIRAC", "complement": "", "ref": "1933003-33270", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.834244, "lon": -0.530231}, {"id": 35, "nom": "MME NIETO ANNE MARIE", "adresse": "83 A AVENUE PASTEUR", "cp": "33270", "ville": "FLOIRAC", "complement": "", "ref": "320531001-33270", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.834614, "lon": -0.529782}, {"id": 36, "nom": "MME PARDO SYLVETTE", "adresse": "32 RUE LEO LAGRANGE", "cp": "33270", "ville": "FLOIRAC", "complement": "", "ref": "1948003-33270", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.834562, "lon": -0.531804}, {"id": 37, "nom": "M DUGOUJON CLAUDE", "adresse": "4 RUE MARX DORMOY", "cp": "33270", "ville": "FLOIRAC", "complement": "", "ref": "12910003-33270", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.835815, "lon": -0.530665}, {"id": 38, "nom": "MME PEYRON MARTINE", "adresse": "88 AVENUE PASTEUR", "cp": "33270", "ville": "FLOIRAC", "complement": "", "ref": "12889003-33270", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.836007, "lon": -0.530365}, {"id": 39, "nom": "MME LESCURE RAYMONDE", "adresse": "4 RUE DENIS CORDONNIER", "cp": "33270", "ville": "FLOIRAC", "complement": "", "ref": "1419003-33270", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.835414, "lon": -0.530409}, {"id": 40, "nom": "M LABARTHE BERNARD", "adresse": "3 RUE LEO LAGRANGE", "cp": "33270", "ville": "FLOIRAC", "complement": "", "ref": "1939003-33270", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.836103, "lon": -0.531944}, {"id": 41, "nom": "M CLEON RICHARD", "adresse": "5 RUE PIERRE BROSSOLETTE", "cp": "33270", "ville": "FLOIRAC", "complement": "APPT 103", "ref": "A404593-33270", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.83773, "lon": -0.534067}, {"id": 42, "nom": "M CARDOUAT BERNARD", "adresse": "8 RUE DU GENERAL DE GAULLE", "cp": "33270", "ville": "FLOIRAC", "complement": "CHEZ MME PAULY JOSIANE APPT 201", "ref": "A582848-33270", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 21B"}], "lat": 44.840131, "lon": -0.531967}, {"id": 43, "nom": "Madame LURI Gisele", "adresse": "14 CHEMIN CLERC", "cp": "33270", "ville": "FLOIRAC", "complement": "", "ref": "1027003-33270", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.841933, "lon": -0.5318}, {"id": 44, "nom": "M DARQUEST DOMINIQUE", "adresse": "7 CHEMIN SERR", "cp": "33270", "ville": "FLOIRAC", "complement": "", "ref": "320268001-33270", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.842602, "lon": -0.533094}, {"id": 45, "nom": "M GATA HENRI MICHEL", "adresse": "12 RUE ANDRE DUMERCQ", "cp": "33150", "ville": "CENON", "complement": "", "ref": "26167007-33150", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.843923, "lon": -0.534453}, {"id": 46, "nom": "M BANCAUD FRANCIS", "adresse": "19 RUE DE L EGALITE", "cp": "33150", "ville": "CENON", "complement": "", "ref": "13463003-33150", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.844556, "lon": -0.535219}, {"id": 47, "nom": "M MEDARD JEAN YVES", "adresse": "43 RUE DE L ARMISTICE", "cp": "33150", "ville": "CENON", "complement": "", "ref": "1024003-33150", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.845108, "lon": -0.534021}, {"id": 48, "nom": "MME PERESSINOTTO", "adresse": "41 RUE DE L ARMISTICE", "cp": "33150", "ville": "CENON", "complement": "", "ref": "1023003-33150", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.8451, "lon": -0.534168}, {"id": 49, "nom": "M MARMAJOU JEAN PIERRE", "adresse": "39 RUE DE L ARMISTICE", "cp": "33150", "ville": "CENON", "complement": "", "ref": "7647003-33150", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.845093, "lon": -0.534281}, {"id": 50, "nom": "M AZMA CHEVALIER ELOI SCP", "adresse": "69 COURS GAMBETTA", "cp": "33270", "ville": "FLOIRAC", "complement": "CABINET DENTAIRE", "ref": "312550001-33270", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.842526, "lon": -0.537017}, {"id": 51, "nom": "M GOUGUE JACKY", "adresse": "26 RUE DU CYPRESSAT", "cp": "33150", "ville": "CENON", "complement": "", "ref": "137863001-33150", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.843952, "lon": -0.537693}, {"id": 52, "nom": "MME SIMON Yvette", "adresse": "RUE HENRI DUNANT", "cp": "33150", "ville": "CENON", "complement": "RPA GAMBETTA Appt 5", "ref": "A364462-33150", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.843037, "lon": -0.539215}, {"id": 53, "nom": "M SALABARAS Jerome", "adresse": "5 RUE EDOUARD BRANLY", "cp": "33150", "ville": "CENON", "complement": "", "ref": "13442003-33150", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.84289, "lon": -0.538108}, {"id": 54, "nom": "LA BODEGUITA BAR RESTAURANT", "adresse": "43 COURS GAMBETTA", "cp": "33270", "ville": "FLOIRAC", "complement": "", "ref": "23469007-33270", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.84227, "lon": -0.538716}, {"id": 55, "nom": "M DELTEIL MICHEL", "adresse": "12 RUE MARCEL SEMBAT", "cp": "33270", "ville": "FLOIRAC", "complement": "", "ref": "288229001-33270", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.841735, "lon": -0.540541}, {"id": 56, "nom": "MME CARNEIRO RISIA", "adresse": "2 COURS GAMBETTA", "cp": "33150", "ville": "CENON", "complement": "RESTAURANT CHEZ CARNEIRO", "ref": "232989001-33150", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.842411, "lon": -0.54121}, {"id": 57, "nom": "Madame RECLUS Lucette", "adresse": "39 RUE DE L ESPERANCE", "cp": "33270", "ville": "FLOIRAC", "complement": "", "ref": "1601003-33270", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.8409, "lon": -0.541457}, {"id": 58, "nom": "Madame BARADE ROBERTE", "adresse": "17 RUE ALFRED GIRET", "cp": "33270", "ville": "FLOIRAC", "complement": "", "ref": "129195001-33270", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.840331, "lon": -0.541784}, {"id": 59, "nom": "M KUNTZ JEAN JACQUES", "adresse": "22 RUE ALFRED GIRET", "cp": "33270", "ville": "FLOIRAC", "complement": "", "ref": "25929007-33270", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.840171, "lon": -0.541637}, {"id": 60, "nom": "Madame LOPEZ MAITE", "adresse": "15 AVENUE JEAN JAURES", "cp": "33270", "ville": "FLOIRAC", "complement": "", "ref": "A606399-33270", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.841257, "lon": -0.538546}, {"id": 61, "nom": "BLANCHET JEAN PIERRE", "adresse": "87 AVENUE JEAN JAURES", "cp": "33270", "ville": "FLOIRAC", "complement": "BAT 1 APPT 112", "ref": "A576035-33270", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.839481, "lon": -0.537866}, {"id": 62, "nom": "M MERCIER LUCIEN", "adresse": "87 AVENUE JEAN JAURES", "cp": "33270", "ville": "FLOIRAC", "complement": "BATIMENT 6 2 PORTE 644", "ref": "155117001-33270", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 20A"}], "lat": 44.839481, "lon": -0.537866}, {"id": 63, "nom": "M VEDRINE CHRISTIAN", "adresse": "87 AVENUE JEAN JAURES", "cp": "33270", "ville": "FLOIRAC", "complement": "BATIMENT 14 BAL 1442", "ref": "250450001-33270", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.839481, "lon": -0.537866}, {"id": 64, "nom": "MME NOUVEAU CORINNE", "adresse": "87 AVENUE JEAN JAURES", "cp": "33270", "ville": "FLOIRAC", "complement": "RESIDENCE HLM MIDI APPARTEMENT 11104", "ref": "172505001-33270", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.839481, "lon": -0.537866}, {"id": 65, "nom": "M PAYZAN JEAN", "adresse": "87 AVENUE JEAN JAURES", "cp": "33270", "ville": "FLOIRAC", "complement": "BATIMENT 4 APPARTEMENT 423", "ref": "203401001-33270", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.839481, "lon": -0.537866}, {"id": 66, "nom": "M MAGNES JACQUES", "adresse": "87 AVENUE JEAN JAURES", "cp": "33270", "ville": "FLOIRAC", "complement": "CITEE DU MIDI BAT 9 APPT 902", "ref": "A257995-33270", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.839481, "lon": -0.537866}, {"id": 67, "nom": "M LESPINASSE DENIS", "adresse": "61 AVENUE JEAN JAURES", "cp": "33270", "ville": "FLOIRAC", "complement": "", "ref": "13974003-33270", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.839217, "lon": -0.537769}, {"id": 68, "nom": "M LEVEQUE JEAN PIERRE", "adresse": "63 AVENUE JEAN JAURES", "cp": "33270", "ville": "FLOIRAC", "complement": "", "ref": "15957003-33270", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.839142, "lon": -0.53774}, {"id": 69, "nom": "MME LURI CONCENCION", "adresse": "45 RUE VAILLANT COUTURIER", "cp": "33270", "ville": "FLOIRAC", "complement": "", "ref": "1016003-33270", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.840145, "lon": -0.537253}, {"id": 70, "nom": "M NAPOLITANO CLAUDE", "adresse": "15 RUE VAILLANT COUTURIER", "cp": "33270", "ville": "FLOIRAC", "complement": "", "ref": "239912001-33270", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.841665, "lon": -0.537853}, {"id": 71, "nom": "MME PETIT GENEVIEVE", "adresse": "27 RUE JEAN CARREYRE", "cp": "33150", "ville": "CENON", "complement": "", "ref": "A320331-33150", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.84412, "lon": -0.536563}, {"id": 72, "nom": "MME DUCASSE DOMINIQUE", "adresse": "21 RUE JEAN CARREYRE", "cp": "33150", "ville": "CENON", "complement": "", "ref": "248167001-33150", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.84389, "lon": -0.536524}, {"id": 73, "nom": "M LATOURNERIE PASCAL", "adresse": "3 RUE PAUL GROS", "cp": "33270", "ville": "FLOIRAC", "complement": "", "ref": "7162008-33270", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.841821, "lon": -0.535284}, {"id": 74, "nom": "M MOTHES JEAN-BERNARD", "adresse": "26 Bis RUE PAUL GROS", "cp": "33270", "ville": "FLOIRAC", "complement": "", "ref": "1320003-33270", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.840038, "lon": -0.534215}, {"id": 75, "nom": "M GOUIFFES JEAN YVES", "adresse": "71 RUE DE LA PAIX", "cp": "33270", "ville": "FLOIRAC", "complement": "", "ref": "15539003-33270", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.838067, "lon": -0.535891}, {"id": 76, "nom": "M DUNOGUIEZ JEAN CLAUDE", "adresse": "75 RUE DE LA PAIX", "cp": "33270", "ville": "FLOIRAC", "complement": "", "ref": "232003-33270", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.837782, "lon": -0.535824}, {"id": 77, "nom": "MME CARDIN MORGANE", "adresse": "13 RUE LUIS MARIANO", "cp": "33270", "ville": "FLOIRAC", "complement": "BAL REGROUPEES FLOIRAC", "ref": "A636110-33270", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.8353, "lon": -0.534918}, {"id": 78, "nom": "M GUIONIE JEAN CLAUDE", "adresse": "26 RUE FEDERICO GARCIA LORCA", "cp": "33270", "ville": "FLOIRAC", "complement": "HALL 4 APPARTEMENT 402", "ref": "1004003-33270", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.835213, "lon": -0.533937}, {"id": 79, "nom": "MIERSONNE EMILIE", "adresse": "46 RUE LEO LAGRANGE", "cp": "33270", "ville": "FLOIRAC", "complement": "", "ref": "A565639-33270", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.833424, "lon": -0.531212}, {"id": 80, "nom": "MME VILO MONIQUE", "adresse": "2 AVENUE PAUL LAFARGUE", "cp": "33270", "ville": "FLOIRAC", "complement": "BATIMENT C RESIDENCE PASTEUR 2 APPARTEMENT 40", "ref": "320541001-33270", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.832603, "lon": -0.528946}, {"id": 81, "nom": "M PINSOLLE BRUNO", "adresse": "37 AVENUE PASTEUR", "cp": "33270", "ville": "FLOIRAC", "complement": "", "ref": "1437003-33270", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.832391, "lon": -0.528341}, {"id": 82, "nom": "M SAUDINOS GUY", "adresse": "21 AVENUE PASTEUR", "cp": "33270", "ville": "FLOIRAC", "complement": "", "ref": "250514001-33270", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.83113, "lon": -0.527289}, {"id": 83, "nom": "M LE NAOUR GERARD", "adresse": "15 AVENUE DE LA GARONNE", "cp": "33270", "ville": "FLOIRAC", "complement": "RESIDENCE LES FLUVIAL APPARTEMENT B26", "ref": "204281001-33270", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.827092, "lon": -0.52865}, {"id": 84, "nom": "M MALLEBEAU ROLAND", "adresse": "34 RUE EDOUARD VAILLANT", "cp": "33270", "ville": "FLOIRAC", "complement": "", "ref": "1900003-33270", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.826533, "lon": -0.535632}, {"id": 85, "nom": "MME ZENASNI Sonia", "adresse": "129 RUE JULES GUESDE", "cp": "33270", "ville": "FLOIRAC", "complement": "FLOIRAC", "ref": "A600081-33270", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.825792, "lon": -0.535807}, {"id": 86, "nom": "M ROBIN DANIEL", "adresse": "12 RUE LEO LAGRANGE", "cp": "33270", "ville": "FLOIRAC", "complement": "RESIDENCE LA FONTAINE", "ref": "15474003-33270", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.827305, "lon": -0.533577}, {"id": 87, "nom": "M LACOSTE JEAN CLAUDE", "adresse": "8 RUE EDOUARD VAILLANT", "cp": "33270", "ville": "FLOIRAC", "complement": "", "ref": "145161001-33270", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.828206, "lon": -0.532484}, {"id": 88, "nom": "MME BARBE MICHELLE", "adresse": "8 RUE FERDINAND BISTUER", "cp": "33270", "ville": "FLOIRAC", "complement": "BAT E", "ref": "10402003-33270", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.829052, "lon": -0.531301}, {"id": 89, "nom": "MME AUGUSTO JOSEPHA", "adresse": "87 RUE EMILE COMBES", "cp": "33270", "ville": "FLOIRAC", "complement": "", "ref": "6832003-33270", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.831277, "lon": -0.534498}, {"id": 90, "nom": "M SAINT MARC JEAN FRED", "adresse": "60 RUE FRANC SANSON", "cp": "33100", "ville": "BORDEAUX", "complement": "", "ref": "1165003-33100", "produits": [{"qty": 1, "code": "SO - 01", "title": "SUD OUEST 22B"}], "lat": 44.82975, "lon": -0.537543}], stats={"SUD OUEST 22B": {"count": 88, "qty_total": 88, "code": "SO - 01"}, "LE MONDE 001": {"count": 1, "qty_total": 1, "code": "MO - 01"}, "SUD OUEST 21B": {"count": 1, "qty_total": 1, "code": "SO - 01"}, "SUD OUEST 20A": {"count": 1, "qty_total": 1, "code": "SO - 01"}}, colors={"FIGARO": "#e67e22", "MONDE": "#95a5a6", "SUD OUEST": "#3498db", "EQUIPE": "#e74c3c", "ECHOS": "#fd79a8", "CROIX": "#00b894", "ELLE": "#6c5ce7", "POINT": "#d63031", "OBS": "#fab1a0"}, sysCol={"multi": "#2d3436", "default": "#0984e3", "selected": "#d63031"};
+let map, markers={}, activeId=null, filters=new Set(Object.keys(stats));
+let markerLayerGroup = null; 
+let visibleCount = 0;
+
+const listPanel = document.getElementById('list-panel');
+function getCol(t){ const u=t.toUpperCase(); for(const[k,c] of Object.entries(colors)){if(u.includes(k))return c;} return sysCol.default; }
+function getPtCol(prods){ return prods.length>1?sysCol.multi:(prods.length===1?getCol(prods[0].title):sysCol.default); }
+document.addEventListener('DOMContentLoaded',()=>{ initMap(); buildFilters(); refreshView(); initDrag(); });
+
+function initMap() {
+    map = L.map('map', { zoomControl: false, dragging: true, touchZoom: 'center', scrollWheelZoom: true, tap: false }).setView([44.84, -0.55], 13);
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {maxZoom: 20}).addTo(map);
+    L.control.zoom({position: 'topright'}).addTo(map);
+    markerLayerGroup = L.featureGroup().addTo(map); 
+}
+
+function initDrag() {
+    if(window.innerWidth > 768) return;
+    const handle = document.getElementById('drag-handle');
+    let startY, startH;
+    handle.addEventListener('touchstart', (e) => { startY = e.touches[0].clientY; startH = listPanel.offsetHeight; listPanel.style.transition = 'none'; }, {passive: false});
+    handle.addEventListener('touchmove', (e) => { e.preventDefault(); const newH = startH + (startY - e.touches[0].clientY); 
+        if(newH > window.innerHeight * 0.15 && newH < window.innerHeight * 0.9) listPanel.style.height = newH + 'px'; }, {passive: false});
+    handle.addEventListener('touchend', () => { listPanel.style.transition = 'height 0.3s ease-out'; const h = listPanel.offsetHeight; 
+        if (h > window.innerHeight * 0.6) listPanel.style.height = '85%'; else if (h < window.innerHeight * 0.25) listPanel.style.height = '15%'; else listPanel.style.height = '40%'; });
+    handle.addEventListener('click', () => { listPanel.style.height = (listPanel.offsetHeight < window.innerHeight * 0.3) ? '40%' : '15%'; });
+}
+
+// --- CORRIGÉ (Fonction refreshView) ---
+function refreshView() {
+    const cont = document.getElementById('list-content'); cont.innerHTML=''; 
+    
+    markerLayerGroup.clearLayers(); 
+    markers={};
+    
+    const bounds = L.latLngBounds(); let count=0;
+    
+    clients.forEach(c=>{
+        let v = c.produits.filter(p=>filters.has(p.title)); 
+        if(v.length===0) return; 
+        
+        count++; 
+        let col = getPtCol(v), tq = v.reduce((a,b)=>a+b.qty,0);
+        let htmlP = ''; v.forEach(p=>{ htmlP+=`<div style="font-size:0.8rem;color:#555"><span class="prod-dot" style="background:${getCol(p.title)}"></span>${p.qty} x ${p.title}</div>`; });
+        let complHtml = c.complement ? `<div class="client-compl"><i class="fas fa-info-circle me-1"></i>${c.complement}</div>` : '';
+        let refHtml = c.ref ? `<div class="client-ref"><i class="fas fa-hashtag me-1"></i>Ref: ${c.ref}</div>` : '';
+        
+        const div = document.createElement('div'); div.className='client-item'; div.id='row-'+c.id;
+        div.innerHTML = `<div class="qty-badge" style="background:${col}">${tq}</div><div class="client-name"><span class="order-num">${count}.</span>${c.nom}</div><div class="client-info">${c.adresse}<br>${c.cp} ${c.ville}</div>${complHtml} ${refHtml}<div class="mt-2 pt-2 border-top">${htmlP}</div>`;
+        
+        // **CORRECTION**: On retire e.preventDefault()
+        div.onclick = () => {
+            select(c.id, 'list');
+        }; 
+        cont.appendChild(div);
+        
+        if (c.lat !== 0 && c.lon !== 0) {
+            const iconHtml = `<div class="map-marker-content" style="background-color:${col};">${count}</div>`;
+            const customIcon = L.divIcon({
+                html: iconHtml,
+                className: 'custom-map-marker',
+                iconSize: [30, 30],
+                iconAnchor: [15, 15]
+            });
+            const m = L.marker([c.lat, c.lon], { icon: customIcon }).addTo(markerLayerGroup); 
+            m.markerInfo = { count: count, color: col }; 
+            
+            let pop = `<b>${c.nom}</b><br>${c.adresse}<br>${c.cp} ${c.ville}`; if(c.complement) pop+=`<br><b style="color:#0984e3">Info: ${c.complement}</b>`; pop += '<hr style="margin:5px 0">';
+            v.forEach(p=>{ pop+=`<div><span class="badge me-1" style="background:${getCol(p.title)}">${p.qty}</span>${p.title}</div>`; }); if(c.ref) pop+=`<div style="font-size:0.7rem;color:#999;margin-top:5px">Ref: ${c.ref}</div>`;
+            
+            m.bindPopup(pop); 
+            
+            m.on('click', ()=>select(c.id, 'map')); 
+            
+            markers[c.id] = m; 
+            bounds.extend([c.lat,c.lon]);
+        }
+    });
+    
+    // Mise à jour du compteur global et du badge
+    visibleCount = count;
+    updateBadge();
+
+    if(count>0 && !activeId && bounds.isValid()) {
+        map.fitBounds(bounds, {padding:[50,50]}); 
+    }
+}
+
+// --- FONCTION SELECT : zoom + popup à chaque sélection (liste OU carte) ---
+function select(id, source = 'map') {
+    if (typeof id === 'undefined' || id === null) {
+        console.error("select() called with invalid id");
+        return;
+    }
+
+    let r = document.getElementById('row-' + id);
+    if (!r) {
+        filters = new Set(Object.keys(stats));
+        buildFilters();
+        refreshView();
+        updateBadge();
+        r = document.getElementById('row-' + id);
+    }
+
+    if (activeId && markers[activeId]) {
+        const infoOld = markers[activeId].markerInfo;
+        if (infoOld) {
+            const iconHtml = `<div class="map-marker-content" style="background-color:${infoOld.color};">${infoOld.count}</div>`;
+            markers[activeId].setIcon(L.divIcon({
+                html: iconHtml,
+                className: 'custom-map-marker',
+                iconSize: [30, 30],
+                iconAnchor: [15, 15]
+            }));
+        }
+        markers[activeId].closePopup();
+        const oldRow = document.getElementById('row-' + activeId);
+        if (oldRow) oldRow.classList.remove('active');
+    }
+
+    activeId = id;
+    if (r) r.classList.add('active');
+
+    const zoomToTour = () => {
+        if (markerLayerGroup && markerLayerGroup.getBounds().isValid()) {
+            map.flyToBounds(markerLayerGroup.getBounds(), { padding: [50, 50] });
+        }
+    };
+
+    const zoomToMarker = () => {
+        if (!markers[id]) {
+            zoomToTour();
+            return;
+        }
+
+        const info = markers[id].markerInfo;
+        if (info) {
+            const selectedIconHtml = `<div class="map-marker-content" 
+                style="background-color:${info.color}; border: 3px solid ${sysCol.selected}; 
+                width: 36px; height: 36px; font-size: 16px;">${info.count}</div>`;
+            markers[id].setIcon(L.divIcon({
+                html: selectedIconHtml,
+                className: 'custom-map-marker',
+                iconSize: [36, 36],
+                iconAnchor: [18, 18]
+            }));
+        }
+
+        if (typeof markers[id].bringToFront === 'function') {
+            markers[id].bringToFront();
+        }
+
+        // 👉 FLY TO + POPUP systématiques
+        map.flyTo(markers[id].getLatLng(), 18, { 
+            duration: 0.7, 
+            easeLinearity: 0.25 
+        }); 
+        map.once('moveend', () => {
+            if (markers[id] && activeId === id) {
+                markers[id].openPopup();
+            }
+        });
+    };
+
+    const scrollList = () => {
+        if (r) {
+            r.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            if (window.innerWidth <= 768) {
+                listPanel.style.height = '25%';
+            }
+        }
+    };
+
+    zoomToMarker();
+    scrollList();
+};
+
+
+function toggleFilters() { const m=document.getElementById('filter-modal'); m.style.display=(m.style.display==='flex')?'none':'flex'; }
+function updateBadge() {
+    const badge = document.getElementById('active-count-badge');
+    if (!badge) return;
+
+    const totalClients = clients.length;
+    const totalFilters = Object.keys(stats).length;
+    const activeFilters = filters.size;
+
+    // Texte principal du badge : "X/Y"
+    let text = '';
+    if (totalClients > 0) {
+        text = `${visibleCount}/${totalClients}`;
+    } else {
+        text = '0/0';
+    }
+
+    badge.textContent = text;
+
+    // Info détaillée au survol
+    badge.title = `${visibleCount} clients visibles / ${totalClients} au total
+` +
+                  `Filtres actifs : ${activeFilters}/${totalFilters}`;
+
+    // Couleur du badge selon les filtres
+    if (activeFilters === totalFilters) {
+        // Tous les filtres actifs
+        badge.style.backgroundColor = sysCol.default;
+    } else if (activeFilters === 0) {
+        // Aucun filtre actif (théoriquement 0 client)
+        badge.style.backgroundColor = '#b0bec5'; // gris
+    } else {
+        // Filtres partiels
+        badge.style.backgroundColor = sysCol.multi;
+    }
+}
+
+
+function buildFilters() {
+    const c=document.getElementById('filter-list'); c.innerHTML='';
+    let d=document.createElement('div'); d.className='filter-item-row bg-light fw-bold text-primary'; d.innerText='Tout Cocher / Décocher';
+    d.onclick=()=>{ 
+        const all=document.querySelectorAll('.f-cb'); 
+        const act=filters.size===Object.keys(stats).length; 
+        if(act)filters.clear(); else filters=new Set(Object.keys(stats)); 
+        all.forEach(cb=>cb.checked=!act); 
+        refreshView(); 
+        updateBadge(); 
+    }; 
+    c.appendChild(d);
+    
+    Object.keys(stats).sort((a,b) => a.localeCompare(b)).forEach(k=>{ 
+        let r=document.createElement('div'); r.className='filter-item-row';
+        let cb=document.createElement('input'); cb.type='checkbox'; cb.className='f-cb me-3'; cb.checked=filters.has(k); cb.style.transform='scale(1.3)';
+        r.onclick=(e)=>{ 
+            if(e.target!==cb)cb.checked=!cb.checked; 
+            if(cb.checked)filters.add(k); else filters.delete(k); 
+            refreshView(); 
+            updateBadge(); 
+        };
+        r.innerHTML+=`<div style="flex:1"><span class="prod-dot" style="background:${getCol(k)}"></span>${k}</div><span class="badge bg-secondary">${stats[k].qty_total}</span>`; r.prepend(cb); c.appendChild(r);
+    });
+}
+</script>
+</body></html>
+    
